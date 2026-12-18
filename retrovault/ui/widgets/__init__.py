@@ -1,0 +1,1 @@
+"""Console UI widgets package."""

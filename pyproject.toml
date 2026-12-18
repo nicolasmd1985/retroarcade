@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "retrovault"
+version = "1.0.0"
+description = "Gestor y lanzador todo-en-uno modo consola para emulación retro en Ubuntu Linux (Intel HD 4400 OpenGL + DualSense)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "PySide6>=6.7.0",
+    "qasync>=0.27.1",
+    "httpx>=0.27.0",
+    "beautifulsoup4>=4.12.3",
+    "py7zr>=0.22.0",
+    "pygame-ce>=2.5.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+]
+
+[project.scripts]
+retrovault = "retrovault.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["retrovault*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

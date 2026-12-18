@@ -1,0 +1,43 @@
+# Entornos virtuales y cachés Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Paquetes generados para distribución y binarios locales
+dist/
+build/
+*.zip
+*.7z
+*.tar.xz
+*.AppImage
+*.dmg
+*.exe
+
+# Datos locales de emulación (ROMs, BIOS, emuladores, BD, logs)
+roms/
+emulators/
+*.iso
+*.xiso
+*.rvz
+*.wbfs
+*.chd
+*.qcow2
+*.db
+*.db-wal
+*.db-shm
+*.jsonl
+*.log
+
+# Archivos de sistema / editor / secretos locales
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

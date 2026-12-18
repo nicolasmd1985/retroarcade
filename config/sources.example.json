@@ -1,0 +1,91 @@
+{
+  "version": "1.1",
+  "description": "Plantilla documentada de fuentes para RetroVault. Soporta http_index, archive_org, dat_file, direct_catalog y torrent_index (descarga selectiva de 1 archivo vía aria2c).",
+  "bios_sources": [
+    {
+      "id": "my_bios_http_mirror",
+      "name": "Directorio HTTP de BIOS (Apache/Nginx/Myrient)",
+      "type": "http_index",
+      "url": "https://example.org/retro-bios/",
+      "enabled": true,
+      "headers": {
+        "User-Agent": "RetroVault/1.0"
+      }
+    },
+    {
+      "id": "my_bios_archive_org",
+      "name": "Colección Archive.org de BIOS",
+      "type": "archive_org",
+      "identifier": "example-retroarch-bios-pack",
+      "enabled": false
+    }
+  ],
+  "sources": [
+    {
+      "id": "example_http_index_gamecube",
+      "name": "GameCube RVZ (HTTP Index / Myrient / Apache / Nginx)",
+      "type": "http_index",
+      "system_id": "gamecube",
+      "url": "https://example.org/files/Redump/Nintendo%20-%20GameCube%20-%20NKit%20RVZ/",
+      "enabled": true,
+      "recursive": false,
+      "priority_extensions": [".rvz", ".gcz", ".iso"],
+      "exclude_patterns": ["(Demo)", "(Beta)", "(Proto)", "[BIOS]"]
+    },
+    {
+      "id": "example_http_index_wii",
+      "name": "Wii RVZ/WBFS (HTTP Index)",
+      "type": "http_index",
+      "system_id": "wii",
+      "url": "https://example.org/files/Redump/Nintendo%20-%20Wii%20-%20NKit%20RVZ/",
+      "enabled": true,
+      "priority_extensions": [".rvz", ".wbfs", ".iso"],
+      "exclude_patterns": ["(Demo)", "(Kiosk)"]
+    },
+    {
+      "id": "example_archive_org_snes",
+      "name": "Super Nintendo (Internet Archive API)",
+      "type": "archive_org",
+      "system_id": "snes",
+      "identifier": "example-snes-collection-id",
+      "enabled": true,
+      "exclude_patterns": ["(Beta)", "(Proto)"]
+    },
+    {
+      "id": "example_torrent_minerva_gc",
+      "name": "Preservación Comunitaria (.torrent selectivo con aria2c)",
+      "type": "torrent_index",
+      "system_id": "gamecube",
+      "torrent_path": "/home/usuario/.local/share/retrovault/torrents/gamecube_rvz.torrent",
+      "url": "https://example.org/torrents/gamecube_rvz.torrent",
+      "enabled": false,
+      "description": "Indexa la lista de archivos sin descargar el paquete completo; al pulsar Jugar invoca aria2c --select-file=<index> --seed-time=0."
+    },
+    {
+      "id": "example_nointro_dat_nes",
+      "name": "Catálogo No-Intro NES (.dat local + URL base opcional)",
+      "type": "dat_file",
+      "system_id": "nes",
+      "dat_path": "/home/usuario/.local/share/retrovault/dats/Nintendo - Nintendo Entertainment System.dat",
+      "base_url": "https://example.org/roms/nes/",
+      "enabled": false
+    },
+    {
+      "id": "example_direct_homebrew",
+      "name": "Lista directa de ROMs Homebrew",
+      "type": "direct_catalog",
+      "enabled": true,
+      "items": [
+        {
+          "system_id": "gb",
+          "title": "Tobu Tobu Girl (Homebrew)",
+          "filename": "TobuTobuGirl.gb",
+          "url": "https://raw.githubusercontent.com/retrobrews/gbc-games/master/tobutobugirl.gb",
+          "region": "World",
+          "size_bytes": 262144,
+          "description": "Plataformas vertical open source para Game Boy."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,741 @@
+{
+  "version": "1.1",
+  "systems": [
+    {
+      "id": "nes",
+      "name": "Nintendo Entertainment System",
+      "short_name": "NES",
+      "manufacturer": "Nintendo",
+      "year": 1983,
+      "backend": "retroarch",
+      "core": "fceumm_libretro",
+      "fallback_core": "nestopia_libretro",
+      "extensions": [".nes", ".unf", ".unif", ".fds", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": false,
+      "accent_color": "#E60012",
+      "thumbnail_playlist": "Nintendo - Nintendo Entertainment System",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Nintendo%20-%20Nintendo%20Entertainment%20System.dat"
+      ],
+      "archive_queries": [
+        "title:\"Nintendo Entertainment System\"",
+        "title:\"NES\" (\"romset\" OR \"roms\" OR \"collection\")"
+      ],
+      "bios": []
+    },
+    {
+      "id": "snes",
+      "name": "Super Nintendo",
+      "short_name": "SNES",
+      "manufacturer": "Nintendo",
+      "year": 1990,
+      "backend": "retroarch",
+      "core": "snes9x_libretro",
+      "fallback_core": null,
+      "extensions": [".sfc", ".smc", ".swc", ".fig", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": false,
+      "accent_color": "#7B61FF",
+      "thumbnail_playlist": "Nintendo - Super Nintendo Entertainment System",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System.dat"
+      ],
+      "archive_queries": [
+        "\"No-Intro\" \"Super Nintendo Entertainment System\"",
+        "\"Super Nintendo\" no-intro romset"
+      ],
+      "bios": []
+    },
+    {
+      "id": "gb",
+      "name": "Game Boy",
+      "short_name": "GB",
+      "manufacturer": "Nintendo",
+      "year": 1989,
+      "backend": "retroarch",
+      "core": "gambatte_libretro",
+      "fallback_core": "mgba_libretro",
+      "extensions": [".gb", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": false,
+      "accent_color": "#8BAC0F",
+      "thumbnail_playlist": "Nintendo - Game Boy",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Nintendo%20-%20Game%20Boy.dat"
+      ],
+      "archive_queries": [
+        "\"No-Intro\" \"Game Boy\"",
+        "\"No-Intro_GB\" OR \"Nintendo - Game Boy\" romset"
+      ],
+      "bios": []
+    },
+    {
+      "id": "gbc",
+      "name": "Game Boy Color",
+      "short_name": "GBC",
+      "manufacturer": "Nintendo",
+      "year": 1998,
+      "backend": "retroarch",
+      "core": "gambatte_libretro",
+      "fallback_core": "mgba_libretro",
+      "extensions": [".gbc", ".gb", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": false,
+      "accent_color": "#A855F7",
+      "thumbnail_playlist": "Nintendo - Game Boy Color",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Nintendo%20-%20Game%20Boy%20Color.dat"
+      ],
+      "archive_queries": [
+        "\"No-Intro\" \"Game Boy Color\"",
+        "\"No-Intro_GBC\" OR \"Nintendo - Game Boy Color\" romset"
+      ],
+      "bios": []
+    },
+    {
+      "id": "gba",
+      "name": "Game Boy Advance",
+      "short_name": "GBA",
+      "manufacturer": "Nintendo",
+      "year": 2001,
+      "backend": "retroarch",
+      "core": "mgba_libretro",
+      "fallback_core": null,
+      "extensions": [".gba", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": false,
+      "accent_color": "#6366F1",
+      "thumbnail_playlist": "Nintendo - Game Boy Advance",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Nintendo%20-%20Game%20Boy%20Advance.dat"
+      ],
+      "archive_queries": [
+        "\"No-Intro\" \"Game Boy Advance\"",
+        "\"ef_gba_no-intro\" OR \"No-Intro_GBA\""
+      ],
+      "bios": [
+        {
+          "filename": "gba_bios.bin",
+          "md5": "a860e8c0b6d573d191e4ec7db1b1e4f6",
+          "alt_md5": [],
+          "required": false,
+          "subdir": "",
+          "description": "Game Boy Advance BIOS oficial (opcional, mGBA incluye BIOS HLE)"
+        }
+      ]
+    },
+    {
+      "id": "n64",
+      "name": "Nintendo 64",
+      "short_name": "N64",
+      "manufacturer": "Nintendo",
+      "year": 1996,
+      "backend": "retroarch",
+      "core": "mupen64plus_next_libretro",
+      "fallback_core": null,
+      "extensions": [".z64", ".n64", ".v64", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": true,
+      "accent_color": "#22C55E",
+      "thumbnail_playlist": "Nintendo - Nintendo 64",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Nintendo%20-%20Nintendo%2064.dat"
+      ],
+      "archive_queries": [
+        "\"No-Intro\" \"Nintendo 64\"",
+        "\"Nintendo - Nintendo 64\" bigendian"
+      ],
+      "bios": []
+    },
+    {
+      "id": "nds",
+      "name": "Nintendo DS",
+      "short_name": "NDS",
+      "manufacturer": "Nintendo",
+      "year": 2004,
+      "backend": "retroarch",
+      "core": "melonds_libretro",
+      "fallback_core": "desmume_libretro",
+      "extensions": [".nds", ".dsi", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": true,
+      "accent_color": "#38BDF8",
+      "thumbnail_playlist": "Nintendo - Nintendo DS",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Nintendo%20-%20Nintendo%20DS.dat"
+      ],
+      "archive_queries": [
+        "\"No-Intro\" \"Nintendo DS\" decrypted",
+        "\"Nintendo - Nintendo DS\" no-intro"
+      ],
+      "bios": [
+        {
+          "filename": "bios7.bin",
+          "md5": "df692a80a5b1bc90728bc3dfc76cd948",
+          "alt_md5": [],
+          "required": true,
+          "subdir": "",
+          "description": "Nintendo DS ARM7 BIOS"
+        },
+        {
+          "filename": "bios9.bin",
+          "md5": "a392174eb3e572fed6447e956bde4b25",
+          "alt_md5": [],
+          "required": true,
+          "subdir": "",
+          "description": "Nintendo DS ARM9 BIOS"
+        },
+        {
+          "filename": "firmware.bin",
+          "md5": "145eaef5bd3037cbc247c213bb3da1b3",
+          "alt_md5": [
+            "94bc5094607c5e6598d50472c52f27f2",
+            "e45033d9b0fa6b0de071292bba7c9d13",
+            "559dae4ea78eb9d67702c56c1d791e81",
+            "3c704824663ce26b6a1ed4d85238ae5b",
+            "03c32528f756a8f12b741c78349c85e2"
+          ],
+          "valid_sizes": [131072, 262144, 524288],
+          "required": true,
+          "subdir": "",
+          "description": "Nintendo DS Firmware (flash de 256 KB con configuración/MAC única por consola)"
+        }
+      ]
+    },
+    {
+      "id": "gamecube",
+      "name": "Nintendo GameCube",
+      "short_name": "GC",
+      "manufacturer": "Nintendo",
+      "year": 2001,
+      "backend": "dolphin",
+      "core": "dolphin",
+      "fallback_core": null,
+      "extensions": [".rvz", ".gcz", ".ciso", ".iso", ".gcm", ".dol", ".elf", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": true,
+      "accent_color": "#6D28D9",
+      "thumbnail_playlist": "Nintendo - GameCube",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/redump/Nintendo%20-%20GameCube.dat"
+      ],
+      "archive_queries": [
+        "\"GameCube\" RVZ redump",
+        "\"Nintendo - GameCube\" rvz OR gcz"
+      ],
+      "bios": []
+    },
+    {
+      "id": "wii",
+      "name": "Nintendo Wii",
+      "short_name": "Wii",
+      "manufacturer": "Nintendo",
+      "year": 2006,
+      "backend": "dolphin",
+      "core": "dolphin",
+      "fallback_core": null,
+      "extensions": [".rvz", ".wbfs", ".gcz", ".iso", ".wad", ".dol", ".elf", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": true,
+      "accent_color": "#0EA5E9",
+      "thumbnail_playlist": "Nintendo - Wii",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/redump/Nintendo%20-%20Wii.dat"
+      ],
+      "archive_queries": [
+        "\"Wii\" (\"rvz\" OR \"wbfs\")",
+        "\"Nintendo Wii\" redump"
+      ],
+      "bios": []
+    },
+    {
+      "id": "ps1",
+      "name": "PlayStation",
+      "short_name": "PS1",
+      "manufacturer": "Sony",
+      "year": 1994,
+      "backend": "retroarch",
+      "core": "swanstation_libretro",
+      "fallback_core": "pcsx_rearmed_libretro",
+      "extensions": [".chd", ".pbp", ".m3u", ".cue", ".bin", ".iso", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": true,
+      "accent_color": "#2563EB",
+      "thumbnail_playlist": "Sony - PlayStation",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/redump/Sony%20-%20PlayStation.dat"
+      ],
+      "archive_queries": [
+        "\"Sony - PlayStation\" CHD redump",
+        "\"PlayStation\" chd redump"
+      ],
+      "bios": [
+        {
+          "filename": "scph5501.bin",
+          "md5": "490f666e1afb15b7362b406ed1cea246",
+          "alt_md5": [],
+          "required": true,
+          "subdir": "",
+          "description": "PlayStation BIOS USA (SCPH-5501)"
+        },
+        {
+          "filename": "scph5500.bin",
+          "md5": "8dd7d5296a650fac7319bce665a6a53c",
+          "alt_md5": [],
+          "required": false,
+          "subdir": "",
+          "description": "PlayStation BIOS Japón (SCPH-5500)"
+        },
+        {
+          "filename": "scph5502.bin",
+          "md5": "32736f17079d0b2b7024407c39bd3050",
+          "alt_md5": [],
+          "required": false,
+          "subdir": "",
+          "description": "PlayStation BIOS Europa (SCPH-5502)"
+        }
+      ]
+    },
+    {
+      "id": "ps2",
+      "name": "PlayStation 2",
+      "short_name": "PS2",
+      "manufacturer": "Sony",
+      "year": 2000,
+      "backend": "pcsx2",
+      "core": "pcsx2",
+      "fallback_core": null,
+      "extensions": [".chd", ".iso", ".cso", ".gz", ".bin", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": true,
+      "accent_color": "#1D4ED8",
+      "thumbnail_playlist": "Sony - PlayStation 2",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/redump/Sony%20-%20PlayStation%202.dat"
+      ],
+      "archive_queries": [
+        "title:\"PlayStation 2\" \"1G1R\"",
+        "title:\"PlayStation 2\" \"CHD\""
+      ],
+      "bios": [
+        {
+          "filename": "scph39001.bin",
+          "md5": "d5ce2c7d119f563ce04bc04dbc3a323e",
+          "alt_md5": [
+            "d333558cc14561c1fdc334c75d5f37b7",
+            "28922c703cc7d2cf856f177f2985b3a9",
+            "9a9e8ed7668e6adfc8f7766c08ab9cd0"
+          ],
+          "valid_sizes": [4194304],
+          "required": true,
+          "subdir": "pcsx2",
+          "description": "PlayStation 2 BIOS USA (SCPH-39001 / SCPH-70012, 4 MB)"
+        }
+      ]
+    },
+    {
+      "id": "xbox",
+      "name": "Microsoft Xbox",
+      "short_name": "XBOX",
+      "manufacturer": "Microsoft",
+      "year": 2001,
+      "backend": "xemu",
+      "core": "xemu",
+      "fallback_core": null,
+      "extensions": [".xiso", ".iso", ".7z", ".zip"],
+      "keep_compressed": false,
+      "is_3d_heavy": true,
+      "accent_color": "#107C10",
+      "thumbnail_playlist": "Microsoft - Xbox",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/redump/Microsoft%20-%20Xbox.dat"
+      ],
+      "archive_queries": [
+        "title:\"Xbox\" (\"XEMU Ready\" OR \"Xiso from Redump\" OR \"Xbox Essentials\")",
+        "title:\"Xbox\" \"xiso\" AND NOT title:\"Xbox 360\""
+      ],
+      "bios": [
+        {
+          "filename": "mcpx_1.0.bin",
+          "md5": "d49c52a4102f6df7bcf8d0617ac475ed",
+          "alt_md5": [],
+          "required": true,
+          "subdir": "xbox",
+          "description": "Xbox MCPX 1.0 Boot ROM (512 bytes)"
+        },
+        {
+          "filename": "Complex_4627v1.03.bin",
+          "md5": "21445c6f28fca7285b0f167ea770d1e5",
+          "alt_md5": [
+            "ec00e31e746de2473acfe7903c5a4cb7",
+            "b701b33bd1281e9541970ad9112161c6"
+          ],
+          "valid_sizes": [262144, 1048576],
+          "required": true,
+          "subdir": "xbox",
+          "description": "Xbox Flash BIOS (Complex 4627 v1.03 para xemu)"
+        }
+      ]
+    },
+    {
+      "id": "psp",
+      "name": "PlayStation Portable",
+      "short_name": "PSP",
+      "manufacturer": "Sony",
+      "year": 2004,
+      "backend": "retroarch",
+      "core": "ppsspp_libretro",
+      "fallback_core": null,
+      "extensions": [".chd", ".cso", ".iso", ".pbp", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": true,
+      "accent_color": "#0284C7",
+      "thumbnail_playlist": "Sony - PlayStation Portable",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/redump/Sony%20-%20PlayStation%20Portable.dat"
+      ],
+      "archive_queries": [
+        "\"PlayStation Portable\" CHD OR ISO redump",
+        "\"Sony - PlayStation Portable\" redump"
+      ],
+      "bios": []
+    },
+    {
+      "id": "sms",
+      "name": "Sega Master System",
+      "short_name": "SMS",
+      "manufacturer": "Sega",
+      "year": 1985,
+      "backend": "retroarch",
+      "core": "genesis_plus_gx_libretro",
+      "fallback_core": null,
+      "extensions": [".sms", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": false,
+      "accent_color": "#DC2626",
+      "thumbnail_playlist": "Sega - Master System - Mark III",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Sega%20-%20Master%20System%20-%20Mark%20III.dat"
+      ],
+      "archive_queries": [
+        "\"No-Intro\" \"Master System\"",
+        "\"Sega - Master System\" romset"
+      ],
+      "bios": []
+    },
+    {
+      "id": "gg",
+      "name": "Sega Game Gear",
+      "short_name": "GG",
+      "manufacturer": "Sega",
+      "year": 1990,
+      "backend": "retroarch",
+      "core": "genesis_plus_gx_libretro",
+      "fallback_core": null,
+      "extensions": [".gg", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": false,
+      "accent_color": "#1D4ED8",
+      "thumbnail_playlist": "Sega - Game Gear",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Sega%20-%20Game%20Gear.dat"
+      ],
+      "archive_queries": [
+        "\"No-Intro\" \"Game Gear\"",
+        "\"Sega - Game Gear\" romset"
+      ],
+      "bios": []
+    },
+    {
+      "id": "genesis",
+      "name": "Sega Genesis / Mega Drive",
+      "short_name": "MD",
+      "manufacturer": "Sega",
+      "year": 1988,
+      "backend": "retroarch",
+      "core": "genesis_plus_gx_libretro",
+      "fallback_core": "picodrive_libretro",
+      "extensions": [".md", ".gen", ".smd", ".bin", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": false,
+      "accent_color": "#3B82F6",
+      "thumbnail_playlist": "Sega - Mega Drive - Genesis",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Sega%20-%20Mega%20Drive%20-%20Genesis.dat"
+      ],
+      "archive_queries": [
+        "\"No-Intro\" \"Mega Drive - Genesis\"",
+        "\"Sega - Mega Drive\" no-intro"
+      ],
+      "bios": []
+    },
+    {
+      "id": "segacd",
+      "name": "Sega CD / Mega-CD",
+      "short_name": "SCD",
+      "manufacturer": "Sega",
+      "year": 1991,
+      "backend": "retroarch",
+      "core": "genesis_plus_gx_libretro",
+      "fallback_core": "picodrive_libretro",
+      "extensions": [".chd", ".m3u", ".cue", ".iso", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": false,
+      "accent_color": "#2563EB",
+      "thumbnail_playlist": "Sega - Mega-CD - Sega CD",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/redump/Sega%20-%20Mega-CD%20-%20Sega%20CD.dat"
+      ],
+      "archive_queries": [
+        "\"Sega CD\" CHD redump",
+        "\"Mega-CD\" redump"
+      ],
+      "bios": [
+        {
+          "filename": "bios_CD_U.bin",
+          "md5": "2efd74e3232ff260e371b99f84024f7f",
+          "alt_md5": ["854b9150240a198070150e4566ae1290"],
+          "required": true,
+          "subdir": "",
+          "description": "Sega CD BIOS USA (Model 2 v2.00w / Model 1 v1.10)"
+        },
+        {
+          "filename": "bios_CD_E.bin",
+          "md5": "e66fa1dc5820d254611fdcdba0662372",
+          "alt_md5": [],
+          "required": true,
+          "subdir": "",
+          "description": "Mega-CD BIOS Europa"
+        },
+        {
+          "filename": "bios_CD_J.bin",
+          "md5": "278a9397d192149e84e820ac621a8edd",
+          "alt_md5": ["bdeb4c47da613946d422d97d98b21cda"],
+          "required": true,
+          "subdir": "",
+          "description": "Mega-CD BIOS Japón"
+        }
+      ]
+    },
+    {
+      "id": "sega32x",
+      "name": "Sega 32X",
+      "short_name": "32X",
+      "manufacturer": "Sega",
+      "year": 1994,
+      "backend": "retroarch",
+      "core": "picodrive_libretro",
+      "fallback_core": null,
+      "extensions": [".32x", ".bin", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": false,
+      "accent_color": "#F59E0B",
+      "thumbnail_playlist": "Sega - 32X",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Sega%20-%2032X.dat"
+      ],
+      "archive_queries": [
+        "\"No-Intro\" \"Sega - 32X\"",
+        "\"Sega 32X\" romset"
+      ],
+      "bios": []
+    },
+    {
+      "id": "dreamcast",
+      "name": "Sega Dreamcast",
+      "short_name": "DC",
+      "manufacturer": "Sega",
+      "year": 1998,
+      "backend": "retroarch",
+      "core": "flycast_libretro",
+      "fallback_core": null,
+      "extensions": [".chd", ".gdi", ".cdi", ".cue", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": true,
+      "accent_color": "#F97316",
+      "thumbnail_playlist": "Sega - Dreamcast",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/redump/Sega%20-%20Dreamcast.dat"
+      ],
+      "archive_queries": [
+        "\"Sega - Dreamcast\" CHD redump",
+        "\"Dreamcast\" chd redump"
+      ],
+      "bios": [
+        {
+          "filename": "dc_boot.bin",
+          "md5": "e10c53c2f8b90bab96ead2d368858623",
+          "alt_md5": ["a5c6a00818f97c5e3e91569ee22416dc"],
+          "required": true,
+          "subdir": "dc",
+          "description": "Dreamcast Boot BIOS"
+        },
+        {
+          "filename": "dc_flash.bin",
+          "md5": "0a93f7940c455905bea6e392dfde92a4",
+          "alt_md5": [
+            "9338b10ee6f13fbc8bfcd6276e156fad",
+            "23df18aa53c8b30784cd9a84e061d008"
+          ],
+          "valid_sizes": [131072],
+          "required": true,
+          "subdir": "dc",
+          "description": "Dreamcast Flash ROM (128 KB mutable por consola)"
+        }
+      ]
+    },
+    {
+      "id": "arcade",
+      "name": "Arcade / Neo Geo / CPS1-2-3",
+      "short_name": "ARC",
+      "manufacturer": "SNK / Capcom",
+      "year": 1990,
+      "backend": "retroarch",
+      "core": "fbneo_libretro",
+      "fallback_core": null,
+      "extensions": [".zip", ".7z"],
+      "keep_compressed": true,
+      "is_3d_heavy": false,
+      "accent_color": "#EAB308",
+      "thumbnail_playlist": "FBNeo - Arcade Games",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/fbneo-split/FBNeo%20-%20Arcade%20Games.dat"
+      ],
+      "archive_queries": [
+        "\"FinalBurn Neo\" \"ROM Collection\" OR \"FBNeo\" non-merged",
+        "\"neo-geo\" romset"
+      ],
+      "bios": [
+        {
+          "filename": "neogeo.zip",
+          "md5": "dffb72f116d36d025068b23970a4f6df",
+          "alt_md5": [
+            "00b26d95626242670709f9937583795e",
+            "74184032831559066518367732037758"
+          ],
+          "required": false,
+          "subdir": "",
+          "keep_compressed": true,
+          "description": "Neo Geo MVS/AES BIOS (requerida para juegos Neo Geo en FBNeo)"
+        }
+      ]
+    },
+    {
+      "id": "ngp",
+      "name": "Neo Geo Pocket / Color",
+      "short_name": "NGP",
+      "manufacturer": "SNK",
+      "year": 1998,
+      "backend": "retroarch",
+      "core": "mednafen_ngp_libretro",
+      "fallback_core": null,
+      "extensions": [".ngc", ".ngp", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": false,
+      "accent_color": "#14B8A6",
+      "thumbnail_playlist": "SNK - Neo Geo Pocket Color",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/SNK%20-%20Neo%20Geo%20Pocket%20Color.dat",
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/SNK%20-%20Neo%20Geo%20Pocket.dat"
+      ],
+      "archive_queries": [
+        "\"Neo Geo Pocket Color\" \"Rom Collection\"",
+        "\"Neo Geo Pocket Color\" \"No-Intro\" OR \"SNK - Neo Geo Pocket\""
+      ],
+      "bios": []
+    },
+    {
+      "id": "pce",
+      "name": "PC Engine / TurboGrafx-16",
+      "short_name": "PCE",
+      "manufacturer": "NEC",
+      "year": 1987,
+      "backend": "retroarch",
+      "core": "mednafen_pce_fast_libretro",
+      "fallback_core": null,
+      "extensions": [".pce", ".chd", ".cue", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": false,
+      "accent_color": "#EC4899",
+      "thumbnail_playlist": "NEC - PC Engine - TurboGrafx 16",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/NEC%20-%20PC%20Engine%20-%20TurboGrafx%2016.dat"
+      ],
+      "archive_queries": [
+        "\"No-Intro\" \"PC Engine\"",
+        "\"TurboGrafx 16\" no-intro"
+      ],
+      "bios": []
+    },
+    {
+      "id": "atari2600",
+      "name": "Atari 2600",
+      "short_name": "2600",
+      "manufacturer": "Atari",
+      "year": 1977,
+      "backend": "retroarch",
+      "core": "stella_libretro",
+      "fallback_core": null,
+      "extensions": [".a26", ".bin", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": false,
+      "accent_color": "#EF4444",
+      "thumbnail_playlist": "Atari - 2600",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Atari%20-%202600.dat"
+      ],
+      "archive_queries": [
+        "\"No-Intro\" \"Atari - 2600\"",
+        "\"Atari 2600\" no-intro"
+      ],
+      "bios": []
+    },
+    {
+      "id": "atari7800",
+      "name": "Atari 7800",
+      "short_name": "7800",
+      "manufacturer": "Atari",
+      "year": 1986,
+      "backend": "retroarch",
+      "core": "prosystem_libretro",
+      "fallback_core": null,
+      "extensions": [".a78", ".bin", ".zip", ".7z"],
+      "keep_compressed": false,
+      "is_3d_heavy": false,
+      "accent_color": "#B91C1C",
+      "thumbnail_playlist": "Atari - 7800",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Atari%20-%207800.dat"
+      ],
+      "archive_queries": [
+        "\"No-Intro\" \"Atari - 7800\"",
+        "\"Atari 7800\" no-intro"
+      ],
+      "bios": []
+    },
+    {
+      "id": "pc_dos",
+      "name": "PC Clásico (MS-DOS)",
+      "short_name": "PC",
+      "manufacturer": "IBM PC / DOS",
+      "year": 1981,
+      "backend": "retroarch",
+      "core": "dosbox_pure_libretro",
+      "fallback_core": "dosbox_core_libretro",
+      "extensions": [".zip", ".dosz", ".7z", ".exe", ".com", ".bat"],
+      "keep_compressed": true,
+      "is_3d_heavy": false,
+      "accent_color": "#06B6D4",
+      "thumbnail_playlist": "DOS",
+      "dat_urls": [
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/dat/DOS.dat"
+      ],
+      "archive_queries": [
+        "collection:softwarelibrary_msdos_games",
+        "title:\"Total DOS Collection\" OR title:\"eXoDOS\""
+      ],
+      "bios": []
+    }
+  ]
+}

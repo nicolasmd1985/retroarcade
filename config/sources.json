@@ -1,0 +1,222 @@
+{
+  "version": "1.0",
+  "description": "Fuentes precargadas de RetroVault con catálogo Homebrew gratuito de dominio público / software libre listo para jugar desde el primer segundo.",
+  "bios_sources": [],
+  "sources": [
+    {
+      "id": "homebrew_curated_pd",
+      "name": "Catálogo Homebrew Gratuito (Dominio Público / Open Source)",
+      "type": "direct_catalog",
+      "enabled": true,
+      "items": [
+        {
+          "system_id": "nes",
+          "title": "Alter Ego (Homebrew)",
+          "filename": "AlterEgo.nes",
+          "url": "https://raw.githubusercontent.com/retrobrews/nes-games/master/alterego.nes",
+          "region": "World",
+          "size_bytes": 40976,
+          "description": "Puzle-plataformas retro donde controlas a un héroe y a su reflejo fantasma simultáneamente. Software gratuito de Shiru."
+        },
+        {
+          "system_id": "nes",
+          "title": "Blade Buster (Homebrew)",
+          "filename": "BladeBuster.nes",
+          "url": "https://raw.githubusercontent.com/retrobrews/nes-games/master/bladebuster.nes",
+          "region": "World",
+          "size_bytes": 65552,
+          "description": "Shoot 'em up vertical de alta velocidad en modo Caravan (2 y 5 minutos) creado por High Level Challenge."
+        },
+        {
+          "system_id": "nes",
+          "title": "Lawn Mower (Homebrew)",
+          "filename": "LawnMower.nes",
+          "url": "https://raw.githubusercontent.com/retrobrews/nes-games/master/lawnmower.nes",
+          "region": "World",
+          "size_bytes": 40976,
+          "description": "Clásico arcade de acción rápida de Shiru para NES donde debes cortar el césped antes de quedarte sin combustible."
+        },
+        {
+          "system_id": "nes",
+          "title": "Zooming Secretary (Homebrew)",
+          "filename": "ZoomingSecretary.nes",
+          "url": "https://raw.githubusercontent.com/retrobrews/nes-games/master/zoomingsecretary.nes",
+          "region": "World",
+          "size_bytes": 40976,
+          "description": "Arcade de acción en oficina por Shiru & PinWizz. Responde teléfonos y archiva expedientes esquivando compañeros."
+        },
+        {
+          "system_id": "nes",
+          "title": "240p Test Suite (NES)",
+          "filename": "240pTestSuite.nes",
+          "url": "https://raw.githubusercontent.com/retrobrews/nes-games/master/240pee.nes",
+          "region": "World",
+          "size_bytes": 65552,
+          "description": "Suite de calibración de vídeo y audio de código abierto por Artemio Urbina y Damian Yerrick."
+        },
+        {
+          "system_id": "snes",
+          "title": "240p Test Suite (SNES)",
+          "filename": "240pTestSuite.sfc",
+          "url": "https://raw.githubusercontent.com/retrobrews/snes-games/master/240pSuite.sfc",
+          "region": "World",
+          "size_bytes": 524288,
+          "description": "Suite de calibración visual y pruebas de latencia para Super Nintendo."
+        },
+        {
+          "system_id": "snes",
+          "title": "Classic Kong Complete (Homebrew)",
+          "filename": "ClassicKongComplete.sfc",
+          "url": "https://raw.githubusercontent.com/retrobrews/snes-games/master/classickongcomplete.sfc",
+          "region": "World",
+          "size_bytes": 524288,
+          "description": "Homenaje homebrew a los arcades clásicos de plataformas de 1981 recreado en Super Nintendo."
+        },
+        {
+          "system_id": "snes",
+          "title": "Super Boss Gaiden (Homebrew)",
+          "filename": "SuperBossGaiden.sfc",
+          "url": "https://raw.githubusercontent.com/retrobrews/snes-games/master/superbossgaiden.sfc",
+          "region": "World",
+          "size_bytes": 1048576,
+          "description": "Juego de acción lateral cómico creado en 16 bits con gráficos y música originales."
+        },
+        {
+          "system_id": "gb",
+          "title": "Tobu Tobu Girl (Homebrew)",
+          "filename": "TobuTobuGirl.gb",
+          "url": "https://raw.githubusercontent.com/retrobrews/gbc-games/master/tobutobugirl.gb",
+          "region": "World",
+          "size_bytes": 262144,
+          "description": "Aclamado plataformas arcade vertical de Tangram Games (licencia MIT). Salta cada vez más alto para rescatar a tu gato."
+        },
+        {
+          "system_id": "gb",
+          "title": "2048 GB (Homebrew)",
+          "filename": "2048.gb",
+          "url": "https://raw.githubusercontent.com/retrobrews/gbc-games/master/2048.gb",
+          "region": "World",
+          "size_bytes": 32768,
+          "description": "Adaptación open source del clásico rompecabezas numérico 2048 para Game Boy."
+        },
+        {
+          "system_id": "gbc",
+          "title": "uCity (Homebrew)",
+          "filename": "uCity.gbc",
+          "url": "https://raw.githubusercontent.com/retrobrews/gbc-games/master/ucity.gbc",
+          "region": "World",
+          "size_bytes": 262144,
+          "description": "Simulador de construcción de ciudades de código abierto diseñado para Game Boy Color."
+        },
+        {
+          "system_id": "gba",
+          "title": "Anguna - Warriors of Virtue (Homebrew)",
+          "filename": "Anguna.gba",
+          "url": "https://raw.githubusercontent.com/retrobrews/gba-games/master/anguna.gba",
+          "region": "World",
+          "size_bytes": 2097152,
+          "description": "Aventura de acción y mazmorras estilo 16-bit de código abierto creada por Nathan Tolbert y Chris Hildenbrand."
+        },
+        {
+          "system_id": "gba",
+          "title": "Powder (Homebrew)",
+          "filename": "Powder.gba",
+          "url": "https://raw.githubusercontent.com/retrobrews/gba-games/master/powder.gba",
+          "region": "World",
+          "size_bytes": 1048576,
+          "description": "Roguelike clásico por turnos profundo y accesible diseñado específicamente para consolas portátiles."
+        },
+        {
+          "system_id": "gba",
+          "title": "Celeste Classic GBA (Homebrew)",
+          "filename": "CelesteClassic.gba",
+          "url": "https://raw.githubusercontent.com/retrobrews/gba-games/master/celeste.gba",
+          "region": "World",
+          "size_bytes": 524288,
+          "description": "Port gratuito de código abierto del prototipo original PICO-8 de Celeste para Game Boy Advance."
+        },
+        {
+          "system_id": "genesis",
+          "title": "L'Abbaye des Morts (Homebrew)",
+          "filename": "AbbayeDesMorts.bin",
+          "url": "https://raw.githubusercontent.com/retrobrews/md-games/master/abbayedesmorts.bin",
+          "region": "World",
+          "size_bytes": 1048576,
+          "description": "Port oficial gratuito para Mega Drive/Genesis del clásico plataformas de Locomalito."
+        },
+        {
+          "system_id": "genesis",
+          "title": "Old Towers (Homebrew)",
+          "filename": "OldTowers.bin",
+          "url": "https://raw.githubusercontent.com/retrobrews/md-games/master/oldtowers.bin",
+          "region": "World",
+          "size_bytes": 524288,
+          "description": "Puzle-acción frenético de RetroSouls con arte pixelado de alta calidad para Sega Mega Drive."
+        },
+        {
+          "system_id": "sms",
+          "title": "Silver Valley (Homebrew)",
+          "filename": "SilverValley.sms",
+          "url": "https://raw.githubusercontent.com/retrobrews/sms-games/master/silvervalley.sms",
+          "region": "World",
+          "size_bytes": 262144,
+          "description": "Aventura de acción y exploración de plataformas creada para Sega Master System."
+        },
+        {
+          "system_id": "gg",
+          "title": "Wing Warriors (Homebrew)",
+          "filename": "WingWarriors.gg",
+          "url": "https://raw.githubusercontent.com/retrobrews/sms-games/master/wingwarriors.gg",
+          "region": "World",
+          "size_bytes": 131072,
+          "description": "Shoot 'em up arcade clásico en color desarrollado para Sega Game Gear."
+        },
+        {
+          "system_id": "atari2600",
+          "title": "Flappy 2600 (Homebrew)",
+          "filename": "Flappy.a26",
+          "url": "https://raw.githubusercontent.com/retrobrews/atari2600-games/master/flappy.a26",
+          "region": "World",
+          "size_bytes": 4096,
+          "description": "Demake minimalista de 4 KB para Atari 2600."
+        },
+        {
+          "system_id": "pce",
+          "title": "240p Test Suite (PC Engine)",
+          "filename": "240pSuite.pce",
+          "url": "https://raw.githubusercontent.com/retrobrews/pce-games/master/240pSuite.pce",
+          "region": "World",
+          "size_bytes": 262144,
+          "description": "Herramienta de diagnóstico y calibración visual de código abierto para PC Engine."
+        },
+        {
+          "system_id": "gamecube",
+          "title": "240p Test Suite (GameCube)",
+          "filename": "240pSuiteGC.dol",
+          "url": "https://github.com/ArtemioUrbina/240pTestSuite/releases/download/GC-1.19/240pSuite-GC-1.19.zip",
+          "region": "World",
+          "size_bytes": 1572864,
+          "description": "Suite de calibración oficial para Nintendo GameCube compatible directamente con Dolphin Standalone (OpenGL)."
+        },
+        {
+          "system_id": "wii",
+          "title": "240p Test Suite (Wii)",
+          "filename": "240pSuiteWii.dol",
+          "url": "https://github.com/ArtemioUrbina/240pTestSuite/releases/download/Wii-1.17/240pSuite-Wii-1.17.zip",
+          "region": "World",
+          "size_bytes": 2097152,
+          "description": "Suite de calibración open source para Nintendo Wii verificada en Dolphin Standalone (OpenGL)."
+        }
+      ]
+    },
+    {
+      "id": "archive_nes_homebrew",
+      "name": "Internet Archive — NES Homebrew & PD",
+      "type": "archive_org",
+      "system_id": "nes",
+      "identifier": "nes-homebrew-collection",
+      "enabled": false,
+      "description": "Fuente Archive.org opcional (actívala en Ajustes > Fuentes para sincronizar colecciones Homebrew de Internet Archive)."
+    }
+  ]
+}
