@@ -679,10 +679,10 @@ class ResolverManager:
         for q in game_queries:
             if cancel_token and cancel_token.is_cancelled:
                 return None
-            await _run_search(q, discovered_game_ids, sort_by_downloads=True, rows=6)
+            await _run_search(q, discovered_game_ids, sort_by_downloads=False, rows=8)
 
         # Guarantee BOTH top per-game uploads AND top console collections are inspected!
-        discovered_ids = discovered_game_ids[:8] + discovered_collection_ids[:8]
+        discovered_ids = discovered_game_ids[:12] + discovered_collection_ids[:8]
 
         # 3c. Inspect metadata/<identifier>, cache file indexes in SQLite, prefer native public hits
         allowed_exts = set(system.extensions)
@@ -692,7 +692,7 @@ class ResolverManager:
         deferred_redump_hit: CachedArchiveFile | None = None
         deferred_private_hit: CachedArchiveFile | None = None
 
-        for identifier, col_title in discovered_ids[:16]:
+        for identifier, col_title in discovered_ids[:20]:
             if cancel_token and cancel_token.is_cancelled:
                 return None
             if not is_valid_archive_item_for_system(

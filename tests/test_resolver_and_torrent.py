@@ -541,3 +541,67 @@ async def test_xbox_archive_filter_rejects_ps2_and_validates_xiso_range(
         assert res.source_level == 3
         assert res.archive_identifier == "xbox-real-xiso"
         assert res.filename == "Turok - Evolution (USA).xiso.iso"
+
+
+@pytest.mark.asyncio
+async def test_per_game_archive_queries_use_relevance_sort_for_ps2(
+    app_paths: AppPaths,
+    db: Database,
+    source_manager: SourceManager,
+    catalog_manager: CatalogManager,
+) -> None:
+    """Targeted per-game Archive.org queries must sort by relevance (no sort[]=downloads desc) so exact uploads aren't crowded out by older demos."""
+    source_manager.save_raw_json(json.dumps({"version": "1.1", "bios_sources": [], "sources": []}))
+    resolver = ResolverManager(app_paths, db, source_manager)
+    ps2 = catalog_manager.get_system("ps2")
+    assert ps2 is not None
+
+    mgs2 = _make_dat_game(
+        db,
+        "ps2",
+        "Metal Gear Solid 2 - Sons of Liberty (USA)",
+        "Metal Gear Solid 2 - Sons of Liberty (USA).iso",
+    )
+
+    game_query_sorts: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url_s = str(request.url)
+        if "advancedsearch.php" in url_s:
+            q = request.url.params.get("q", "")
+            if "metal gear solid 2" in q.lower():
+                game_query_sorts.append(request.url.params.get("sort[]"))
+                return httpx.Response(
+                    200,
+                    json={
+                        "response": {
+                            "docs": [
+                                {
+                                    "identifier": "mgs2-usa-exact",
+                                    "title": "Metal Gear Solid 2: Sons Of Liberty (USA) PlayStation 2 ROM",
+                                }
+                            ]
+                        }
+                    },
+                )
+            return httpx.Response(200, json={"response": {"docs": []}})
+        if "/metadata/mgs2-usa-exact" in url_s:
+            return httpx.Response(
+                200,
+                json={
+                    "files": [
+                        {
+                            "name": "Metal Gear Solid 2 - Sons of Liberty (USA).zip",
+                            "size": "3426950693",
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(404)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        res = await resolver.resolve_game_source_async(mgs2, ps2, client=client)
+        assert res.source_level == 3
+        assert res.archive_identifier == "mgs2-usa-exact"
+        assert res.filename == "Metal Gear Solid 2 - Sons of Liberty (USA).zip"
+        assert game_query_sorts and all(s is None for s in game_query_sorts)

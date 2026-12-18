@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import shutil
+from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
@@ -61,6 +62,7 @@ from retrovault.input.gamepad_manager import (
     GamepadManager,
 )
 from retrovault.paths import AppPaths
+from retrovault.ui.theme import format_bytes
 from retrovault.ui.widgets.detail_panel import DetailPanel
 from retrovault.ui.widgets.footer_bar import FooterBar
 from retrovault.ui.widgets.game_grid import GameGridWidget
@@ -69,6 +71,23 @@ from retrovault.ui.widgets.sidebar import ConsoleSidebar
 from retrovault.ui.widgets.top_bar import TopBar
 
 logger = logging.getLogger("retrovault.ui")
+
+MAX_CONCURRENT_DOWNLOADS = 2
+
+
+@dataclass
+class DownloadJob:
+    """Tracked background ROM download or queued item."""
+
+    game_id: int
+    game: GameEntry
+    system: SystemConfig
+    token: CancelToken
+    state: str = "queued"  # queued | resolving | downloading | extracting
+    stage_text: str = "En cola..."
+    stats_text: str = "Esperando turno..."
+    percent: int = -1  # -1 = indeterminate, 0..100 = determinate
+    auto_launch: bool = False
 
 
 class MainWindow(QMainWindow):
@@ -113,7 +132,18 @@ class MainWindow(QMainWindow):
         self._only_1g1r: bool = self.resolver_manager.settings.only_1g1r
         self._use_gl_fallback: bool = self.resolver_manager.settings.use_gl_fallback
         self.launcher.set_profile_mode(self.resolver_manager.settings.graphics_profile)
-        self._active_cancel_token: CancelToken | None = None
+        self._max_concurrent_downloads: int = MAX_CONCURRENT_DOWNLOADS
+        self._download_jobs: dict[int, DownloadJob] = {}
+        self._active_download_ids: set[int] = set()
+        self._launch_cancel_token: CancelToken | None = None
+        self._launching_game_id: int | None = None
+        self._launch_stage_text: str = ""
+        self._launch_stats_text: str = ""
+        self._launch_percent: int = -1
+        self._asset_fix_token: CancelToken | None = None
+        self._asset_fix_stage_text: str = ""
+        self._asset_fix_stats_text: str = ""
+        self._asset_fix_percent: int = -1
         self._catalog_sync_token: CancelToken | None = None
         self._active_tasks: set[asyncio.Task[object]] = set()
         self._boxart_tasks: set[asyncio.Task[object]] = set()
@@ -209,7 +239,7 @@ class MainWindow(QMainWindow):
         self.game_grid.reset_filters_requested.connect(self._reset_filters)
 
         self.detail_panel.play_or_download_requested.connect(self._on_play_or_download)
-        self.detail_panel.cancel_download_requested.connect(self._cancel_active_download)
+        self.detail_panel.cancel_game_download_requested.connect(self._cancel_download_job)
         self.detail_panel.stop_emulator_requested.connect(self._stop_active_emulator)
         self.detail_panel.favorite_toggled.connect(self._on_toggle_favorite)
         self.detail_panel.delete_cache_requested.connect(self._on_delete_local_cache)
@@ -343,7 +373,22 @@ class MainWindow(QMainWindow):
             core_installed=core_ok,
             backend_available=backend_ok,
             bios_results=bios_results,
+            partial_bytes=self._partial_download_bytes(game),
         )
+        self._sync_download_ui()
+
+    def _partial_download_bytes(self, game: GameEntry) -> int:
+        """Return size in bytes of any resumable .part file on disk for `game`."""
+        if game.is_downloaded or not game.filename:
+            return 0
+        rom_dir = self.paths.roms_dir / game.system_id
+        part = rom_dir / f".{Path(game.filename).name}.part"
+        if part.is_file():
+            try:
+                return part.stat().st_size
+            except OSError:
+                return 0
+        return 0
 
     def _refresh_current_detail(self) -> None:
         cur = self.game_grid.current_game()
@@ -432,10 +477,156 @@ class MainWindow(QMainWindow):
             self._refresh_current_detail()
         self.footer_bar.set_status(f"Caché local eliminada para «{game.title}».")
 
+    @property
+    def _active_cancel_token(self) -> CancelToken | None:
+        """Compatibility view of the primary active cancel token (launch, asset fix, or active download)."""
+        if self._launch_cancel_token is not None:
+            return self._launch_cancel_token
+        if self._asset_fix_token is not None:
+            return self._asset_fix_token
+        for gid in self._download_jobs:
+            if gid in self._active_download_ids:
+                return self._download_jobs[gid].token
+        return None
+
+    def _queued_download_ids(self) -> list[int]:
+        return [gid for gid in self._download_jobs if gid not in self._active_download_ids]
+
+    def _format_progress_fields(self, progress: DownloadProgress) -> tuple[str, str, int]:
+        if progress.stage == "extracting":
+            return (f"Extrayendo {progress.label}...", "Descomprimiendo archivo...", -1)
+        if progress.stage == "verifying":
+            return (f"Verificando MD5 de {progress.label}...", "Comprobando integridad...", -1)
+        stage = f"Descargando {progress.label}..."
+        speed_txt = f"{format_bytes(int(progress.speed_bps))}/s" if progress.speed_bps > 0 else "—"
+        if progress.total_bytes > 0:
+            pct = int(round(progress.percent))
+            stats = (
+                f"{format_bytes(progress.downloaded_bytes)} / {format_bytes(progress.total_bytes)} "
+                f"· {pct}% · {speed_txt}"
+            )
+            return (stage, stats, pct)
+        stats = f"{format_bytes(progress.downloaded_bytes)} · {speed_txt}"
+        return (stage, stats, -1)
+
+    def _sync_download_ui(self) -> None:
+        """Keep DetailPanel progress card & primary CTA synchronized with background downloads and launch."""
+        queued_ids = self._queued_download_ids()
+        active_n = len(self._active_download_ids)
+        queued_n = len(queued_ids)
+        cur_game = self.detail_panel._game or self.game_grid.current_game()
+        cur_id = cur_game.id if cur_game is not None else None
+
+        display_target_id: int | None = None
+        stage_text = ""
+        stats_text = ""
+        percent = -1
+        cancel_label = "Cancelar"
+
+        if self._asset_fix_token is not None:
+            display_target_id = -1
+            stage_text = self._asset_fix_stage_text or "Verificando núcleo y BIOS..."
+            stats_text = self._asset_fix_stats_text or "Preparando..."
+            percent = self._asset_fix_percent
+        elif self._launching_game_id is not None and not self.launcher.is_running:
+            display_target_id = self._launching_game_id
+            stage_text = self._launch_stage_text or "Preparando emulador..."
+            stats_text = self._launch_stats_text or "Verificando BIOS y núcleo..."
+            percent = self._launch_percent
+        elif cur_id is not None and cur_id in self._download_jobs:
+            job = self._download_jobs[cur_id]
+            display_target_id = cur_id
+            if cur_id in self._active_download_ids:
+                badge = self._queue_badge(active_n, queued_n)
+                stage_text = f"{badge}{job.stage_text}" if badge else job.stage_text
+                stats_text = job.stats_text
+                percent = job.percent
+                cancel_label = "Cancelar"
+            else:
+                pos = queued_ids.index(cur_id) + 1
+                stage_text = f"En cola (#{pos}) · {job.game.title}"
+                stats_text = f"Esperando turno ({active_n} descarga(s) activa(s))"
+                percent = 0
+                cancel_label = "Quitar"
+        elif self._active_download_ids:
+            # Show live summary of the first active background download while browsing/playing other titles
+            primary_id = next(
+                (gid for gid in self._download_jobs if gid in self._active_download_ids),
+                None,
+            )
+            if primary_id is not None:
+                job = self._download_jobs[primary_id]
+                display_target_id = primary_id
+                badge = self._queue_badge(active_n, queued_n)
+                stage_text = f"{badge}{job.stage_text}" if badge else job.stage_text
+                stats_text = job.stats_text
+                percent = job.percent
+                cancel_label = "Cancelar"
+
+        self.detail_panel.sync_download_state(
+            active_ids=self._active_download_ids,
+            queued_ids=queued_ids,
+            max_concurrent=self._max_concurrent_downloads,
+            launching_game_id=self._launching_game_id,
+            asset_fix_active=self._asset_fix_token is not None,
+            display_target_id=display_target_id,
+            stage_text=stage_text,
+            stats_text=stats_text,
+            percent=percent,
+            cancel_label=cancel_label,
+        )
+
+    @staticmethod
+    def _queue_badge(active_n: int, queued_n: int) -> str:
+        if active_n <= 1 and queued_n == 0:
+            return ""
+        parts = [f"{active_n} activas" if active_n > 1 else f"{active_n} activa"]
+        if queued_n > 0:
+            parts.append(f"{queued_n} en cola")
+        return f"[{' · '.join(parts)}] "
+
     def _cancel_active_download(self) -> None:
-        if self._active_cancel_token is not None:
-            self._active_cancel_token.cancel()
-            self.footer_bar.set_status("Cancelando descarga y limpiando archivos temporales...")
+        cur = self.game_grid.current_game()
+        target_id = cur.id if (cur and cur.id in self._download_jobs) else None
+        self._cancel_download_job(target_id)
+
+    def _cancel_download_job(self, game_id: int | None) -> None:
+        if game_id == -1 and self._asset_fix_token is not None:
+            self._asset_fix_token.cancel()
+            self.footer_bar.set_status("Cancelando descarga de núcleo/BIOS...")
+            return
+
+        if (
+            game_id is not None
+            and game_id == self._launching_game_id
+            and self._launch_cancel_token is not None
+            and game_id not in self._download_jobs
+        ):
+            self._launch_cancel_token.cancel()
+            self.footer_bar.set_status("Cancelando preparación del juego...")
+            return
+
+        target_id = game_id
+        if target_id is None:
+            target_id = next(
+                (gid for gid in self._download_jobs if gid in self._active_download_ids),
+                next(iter(self._download_jobs), None),
+            )
+        if target_id is None or target_id not in self._download_jobs:
+            if self._launch_cancel_token is not None:
+                self._launch_cancel_token.cancel()
+            return
+
+        job = self._download_jobs[target_id]
+        if target_id in self._active_download_ids:
+            job.token.cancel()
+            self.footer_bar.set_status(
+                f"Cancelando descarga de «{job.game.title}» y limpiando archivos temporales..."
+            )
+        else:
+            self._download_jobs.pop(target_id, None)
+            self.footer_bar.set_status(f"Quitado de la cola: «{job.game.title}».")
+            self._sync_download_ui()
 
     def _stop_active_emulator(self) -> None:
         if self.launcher.stop_active_emulator():
@@ -443,36 +634,121 @@ class MainWindow(QMainWindow):
             self.detail_panel.set_emulator_running(False)
 
     def _on_play_or_download(self, game: GameEntry) -> None:
-        if self._active_cancel_token is not None:
-            self.footer_bar.set_status(
-                "Ya hay una descarga en curso. Espera a que termine o pulsa 'Cancelar'."
-            )
+        if game.id is None:
             return
-        self._track_task(self._download_and_launch_flow(game))
-
-    async def _download_and_launch_flow(self, game: GameEntry) -> None:
         system = self.catalog_manager.get_system(game.system_id)
-        if system is None or game.id is None:
+        if system is None:
             return
 
-        token = CancelToken()
-        self._active_cancel_token = token
+        fresh = self.db.get_game(game.id) or game
+
+        # 1. Already downloaded -> play immediately EVEN while background downloads are running!
+        if fresh.is_downloaded:
+            if self._launching_game_id is not None or self.launcher.is_running:
+                self.footer_bar.set_status(
+                    "Ya hay un juego en ejecución. Ciérralo antes de abrir otro."
+                )
+                return
+            # Prevent any background download from auto-launching over the game we're starting now
+            for job in self._download_jobs.values():
+                job.auto_launch = False
+            self._track_task(self._launch_game_flow(fresh))
+            return
+
+        # 2. Not downloaded -> enqueue into background download manager (up to 2 parallel + FIFO queue)
+        if fresh.id in self._download_jobs:
+            if fresh.id in self._active_download_ids:
+                self.footer_bar.set_status(
+                    f"«{fresh.title}» ya se está descargando en segundo plano."
+                )
+            else:
+                pos = self._queued_download_ids().index(fresh.id) + 1
+                self.footer_bar.set_status(f"«{fresh.title}» ya está en la cola (#{pos}).")
+            self._sync_download_ui()
+            return
+
+        had_other_jobs = len(self._download_jobs) > 0
+        if had_other_jobs:
+            # Batch/parallel downloading -> don't surprise-launch an emulator mid-browsing
+            for existing in self._download_jobs.values():
+                existing.auto_launch = False
+
+        should_auto_launch = (
+            not had_other_jobs
+            and self._launching_game_id is None
+            and not self.launcher.is_running
+        )
+        job = DownloadJob(
+            game_id=fresh.id,
+            game=fresh,
+            system=system,
+            token=CancelToken(),
+            auto_launch=should_auto_launch,
+        )
+        self._download_jobs[fresh.id] = job
+        self._pump_download_queue()
+
+        if fresh.id in self._active_download_ids:
+            if had_other_jobs:
+                self.footer_bar.set_status(
+                    f"Descargando en paralelo: «{fresh.title}» "
+                    f"({len(self._active_download_ids)} activas). Puedes seguir jugando."
+                )
+            else:
+                self.footer_bar.set_status(f"Buscando fuente para {fresh.title}...")
+        else:
+            pos = self._queued_download_ids().index(fresh.id) + 1
+            self.footer_bar.set_status(
+                f"«{fresh.title}» añadido a la cola (#{pos}). Puedes seguir jugando otros títulos."
+            )
+        self._sync_download_ui()
+
+    def _pump_download_queue(self) -> None:
+        """Start queued downloads up to `_max_concurrent_downloads` in FIFO order."""
+        if self._closed:
+            return
+        for gid, job in list(self._download_jobs.items()):
+            if len(self._active_download_ids) >= self._max_concurrent_downloads:
+                break
+            if gid in self._active_download_ids:
+                continue
+            self._active_download_ids.add(gid)
+            job.state = "resolving"
+            job.stage_text = f"Buscando fuente para {job.game.title}..."
+            job.stats_text = "Revisando caché, sources.json y Archive.org"
+            job.percent = -1
+            task = self._track_task(self._run_download_job(job))
+            if task is None:
+                # Synchronous unit tests with no running event loop: keep slot marked active cleanly
+                pass
+
+    async def _run_download_job(self, job: DownloadJob) -> None:
+        """Resolve, download, and extract one ROM cleanly in the background."""
+        game = job.game
+        system = job.system
+        token = job.token
 
         def on_progress(progress: DownloadProgress) -> None:
-            self.detail_panel.update_download_progress(progress)
+            stage, stats, pct = self._format_progress_fields(progress)
+            job.state = "extracting" if progress.stage == "extracting" else "downloading"
+            job.stage_text = stage
+            job.stats_text = stats
+            job.percent = pct
+            self._sync_download_ui()
 
+        def on_resolve_status(msg: str) -> None:
+            job.state = "resolving"
+            job.stage_text = msg
+            job.stats_text = game.title
+            job.percent = -1
+            self._sync_download_ui()
+            if len(self._active_download_ids) == 1 and not self.launcher.is_running:
+                self.footer_bar.set_status(msg)
+
+        fresh = self.db.get_game(job.game_id) or game
+        succeeded = False
         try:
-            # Step 1: 4-Level Cascading Resolution & On-Demand Download
-            fresh = self.db.get_game(game.id) or game
             if not fresh.is_downloaded:
-                self.detail_panel.set_download_active(fresh.id, f"Buscando fuente para {fresh.title}...")
-                self.detail_panel.set_stage_status("Buscando fuente...", "Revisando caché, sources.json y Archive.org")
-                self.footer_bar.set_status(f"Buscando fuente para {fresh.title}...")
-
-                def on_resolve_status(msg: str) -> None:
-                    self.detail_panel.set_stage_status(msg, fresh.title)
-                    self.footer_bar.set_status(msg)
-
                 excluded_archive_ids: set[str] = set()
                 final_rom_path: Path | None = None
                 last_auth_error: Exception | None = None
@@ -491,14 +767,17 @@ class MainWindow(QMainWindow):
                         break
 
                     sys_rom_dir = self.paths.system_rom_dir(system.id)
-                    # For Arcade/FBNeo, ALWAYS preserve exact DAT shortname (e.g. kof98.zip)
                     if system.keep_compressed and fresh.filename:
                         safe_filename = Path(fresh.filename).name
                     else:
                         safe_filename = Path(resolved.filename or fresh.filename).name
-                    self.footer_bar.set_status(
-                        f"Descargando {fresh.title} ({resolved.source_name})..."
-                    )
+                    job.stage_text = f"Descargando {fresh.title}..."
+                    job.stats_text = f"Fuente: {resolved.source_name}"
+                    self._sync_download_ui()
+                    if not self.launcher.is_running:
+                        self.footer_bar.set_status(
+                            f"Descargando {fresh.title} ({resolved.source_name})..."
+                        )
 
                     try:
                         if (
@@ -530,20 +809,15 @@ class MainWindow(QMainWindow):
                                 cookies=self.resolver_manager.build_cookie_jar(resolved.url),
                             )
                     except HttpAuthError as auth_exc:
-                        # Item is locked/DMCA on Archive.org even with session -> clear stale URL & try next public item!
                         last_auth_error = auth_exc
                         self.db.clear_download_url(fresh.id)
                         fresh = self.db.get_game(fresh.id) or fresh
                         if resolved.archive_identifier:
                             excluded_archive_ids.add(resolved.archive_identifier)
-                            self.detail_panel.set_stage_status(
-                                "Colección restringida, buscando espejo público...",
-                                fresh.title,
-                            )
+                            on_resolve_status("Colección restringida, buscando espejo público...")
                             continue
                         raise
 
-                    # Extract .zip / .7z unless system requires keeping archive intact (e.g., FBNeo arcade)
                     final_rom_path = downloaded_path
                     if (
                         downloaded_path.suffix.lower() in (".zip", ".7z")
@@ -568,15 +842,13 @@ class MainWindow(QMainWindow):
                                 strict_extensions=True,
                             )
                         except InvalidRomArchiveError as bad_arc_exc:
-                            # Archive contained a ROM for a different console (e.g. SNES .sfc inside a Wii zip) -> skip & retry!
                             last_auth_error = bad_arc_exc
                             self.db.clear_download_url(fresh.id)
                             fresh = self.db.get_game(fresh.id) or fresh
                             if resolved.archive_identifier:
                                 excluded_archive_ids.add(resolved.archive_identifier)
-                                self.detail_panel.set_stage_status(
-                                    "Archivo de otra consola descartado, buscando espejo correcto...",
-                                    fresh.title,
+                                on_resolve_status(
+                                    "Archivo de otra consola descartado, buscando espejo correcto..."
                                 )
                                 continue
                             raise
@@ -585,24 +857,95 @@ class MainWindow(QMainWindow):
                 if final_rom_path is None:
                     if last_auth_error is not None:
                         raise last_auth_error
-                    raise DownloadError(f"No se pudo descargar una fuente válida para «{fresh.title}».")
+                    raise DownloadError(
+                        f"No se pudo descargar una fuente válida para «{fresh.title}»."
+                    )
 
                 self.db.set_local_rom(fresh.id, final_rom_path)
                 self._refresh_sidebar_counts()
                 fresh = self.db.get_game(fresh.id) or fresh
                 self.game_grid.update_game(fresh)
 
-            # Step 2: Verify/Auto-Resolve BIOS (MD5) & Core + Launch with clean Input Handoff
-            self.detail_panel.set_download_active(
-                fresh.id, f"Verificando BIOS y núcleo para {system.short_name}..."
+            succeeded = True
+        except DownloadCancelledError:
+            self.footer_bar.set_status(
+                f"Descarga de «{game.title}» cancelada limpiamente (sin archivos corruptos)."
             )
-            self.detail_panel.set_stage_status(
-                "Verificando BIOS y núcleo...", f"{system.name} (OpenGL)"
-            )
-            self.footer_bar.set_status(f"Verificando BIOS y preparando {fresh.title}...")
+        except ArchiveAuthRequiredError as exc:
+            logger.warning("Sesión Archive.org requerida para '%s': %s", game.title, exc)
+            self.footer_bar.set_status(f"«{game.title}» requiere sesión gratuita en Internet Archive.")
+            if not self.launcher.is_running and not self._closed:
+                QMessageBox.information(self, "Sesión requerida en Internet Archive", str(exc))
+        except DownloadError as exc:
+            logger.warning("No se pudo descargar '%s': %s", game.title, exc)
+            self.footer_bar.set_status(f"No se pudo descargar «{game.title}» — revisa el aviso.")
+            if not self.launcher.is_running and not self._closed:
+                QMessageBox.warning(self, "No se pudo descargar el juego", str(exc))
+        except Exception as exc:
+            logger.exception("Error inesperado durante descarga de '%s'", game.title)
+            self.footer_bar.set_status(f"Error inesperado descargando «{game.title}».")
+            if not self.launcher.is_running and not self._closed:
+                QMessageBox.critical(
+                    self,
+                    "Error inesperado",
+                    f"Ocurrió un error al descargar «{game.title}»:\n{exc}\n\n"
+                    f"Consulta el registro detallado en {self.paths.logs_dir / 'retrovault.jsonl'}.",
+                )
+        finally:
+            self._active_download_ids.discard(job.game_id)
+            self._download_jobs.pop(job.game_id, None)
+            self._pump_download_queue()
+            self._refresh_current_detail()
 
+        if succeeded and not self._closed:
+            if (
+                job.auto_launch
+                and self._launching_game_id is None
+                and not self.launcher.is_running
+                and not self._download_jobs
+            ):
+                self._track_task(self._launch_game_flow(fresh))
+            else:
+                self.footer_bar.set_status(
+                    f"✓ Descarga completada: «{fresh.title}» listo para jugar."
+                )
+
+    async def _launch_game_flow(self, game: GameEntry) -> None:
+        """Prepare BIOS/core and launch an already-downloaded game without blocking background downloads."""
+        system = self.catalog_manager.get_system(game.system_id)
+        if system is None or game.id is None:
+            return
+
+        fresh = self.db.get_game(game.id) or game
+        if not fresh.is_downloaded:
+            return
+
+        token = CancelToken()
+        self._launch_cancel_token = token
+        self._launching_game_id = fresh.id
+        self._launch_stage_text = f"Verificando BIOS y núcleo para {system.short_name}..."
+        self._launch_stats_text = f"{system.name}"
+        self._launch_percent = -1
+        self._sync_download_ui()
+        self.footer_bar.set_status(f"Verificando BIOS y preparando {fresh.title}...")
+
+        def on_launch_progress(progress: DownloadProgress) -> None:
+            stage, stats, pct = self._format_progress_fields(progress)
+            self._launch_stage_text = stage
+            self._launch_stats_text = stats
+            self._launch_percent = pct
+            self._sync_download_ui()
+
+        try:
             def before_launch() -> None:
-                self.footer_bar.set_status(f"Iniciando {fresh.title}... (Esc o Create+Options para salir)")
+                bg_info = (
+                    f" · {len(self._download_jobs)} descarga(s) en segundo plano"
+                    if self._download_jobs
+                    else ""
+                )
+                self.footer_bar.set_status(
+                    f"Iniciando {fresh.title}... (Esc o Create+Options para salir){bg_info}"
+                )
                 self.detail_panel.set_emulator_running(True)
                 self.gamepad_manager.pause_for_emulator()
                 self.hide()
@@ -614,6 +957,7 @@ class MainWindow(QMainWindow):
                 self.activateWindow()
                 self.gamepad_manager.resume_from_emulator()
                 self.game_grid.list_view.setFocus()
+                self._sync_download_ui()
 
             default_sdl_name = (
                 "DualSense Wireless Controller"
@@ -628,7 +972,7 @@ class MainWindow(QMainWindow):
             result = await self.launcher.launch_game_async(
                 game=fresh,
                 system=system,
-                on_progress=on_progress,
+                on_progress=on_launch_progress,
                 cancel_token=token,
                 on_before_launch=before_launch,
                 on_after_exit=after_exit,
@@ -645,9 +989,9 @@ class MainWindow(QMainWindow):
                 self.footer_bar.set_status(f"Listo · Último juego: {fresh.title}")
 
         except DownloadCancelledError:
-            self.footer_bar.set_status("Descarga cancelada limpiamente (sin archivos corruptos).")
+            self.footer_bar.set_status("Preparación del juego cancelada.")
         except ArchiveAuthRequiredError as exc:
-            logger.warning("Sesión Archive.org requerida para '%s': %s", game.title, exc)
+            logger.warning("Sesión Archive.org requerida para BIOS de '%s': %s", game.title, exc)
             self.footer_bar.set_status("Requiere sesión gratuita en Internet Archive.")
             QMessageBox.information(self, "Sesión requerida en Internet Archive", str(exc))
         except (DownloadError, LaunchError) as exc:
@@ -655,39 +999,53 @@ class MainWindow(QMainWindow):
             self.footer_bar.set_status("Acción requerida — revisa el aviso.")
             QMessageBox.warning(self, "No se pudo iniciar el juego", str(exc))
         except Exception as exc:
-            logger.exception("Error inesperado durante descarga/lanzamiento de '%s'", game.title)
+            logger.exception("Error inesperado durante lanzamiento de '%s'", game.title)
             self.footer_bar.set_status("Ocurrió un error inesperado.")
             QMessageBox.critical(
                 self,
                 "Error inesperado",
-                f"Ocurrió un error al preparar «{game.title}»:\n{exc}\n\n"
+                f"Ocurrió un error al iniciar «{game.title}»:\n{exc}\n\n"
                 f"Consulta el registro detallado en {self.paths.logs_dir / 'retrovault.jsonl'}.",
             )
         finally:
-            self._active_cancel_token = None
+            self._launch_cancel_token = None
+            self._launching_game_id = None
+            self._launch_stage_text = ""
+            self._launch_stats_text = ""
+            self._launch_percent = -1
             self.detail_panel.set_emulator_running(False)
-            self.detail_panel.set_download_active(None)
             self._refresh_current_detail()
 
     def _on_fix_system_assets(self, system: SystemConfig) -> None:
-        if self._active_cancel_token is not None:
+        if self._asset_fix_token is not None:
             return
         self._track_task(self._fix_system_assets_async(system))
 
     async def _fix_system_assets_async(self, system: SystemConfig) -> None:
         token = CancelToken()
-        self._active_cancel_token = token
-        self.detail_panel.set_download_active(-1, f"Verificando núcleo y BIOS de {system.name}...")
+        self._asset_fix_token = token
+        self._asset_fix_stage_text = f"Verificando núcleo y BIOS de {system.name}..."
+        self._asset_fix_stats_text = "Conectando..."
+        self._asset_fix_percent = -1
+        self._sync_download_ui()
+
+        def on_asset_progress(progress: DownloadProgress) -> None:
+            stage, stats, pct = self._format_progress_fields(progress)
+            self._asset_fix_stage_text = stage
+            self._asset_fix_stats_text = stats
+            self._asset_fix_percent = pct
+            self._sync_download_ui()
+
         try:
             if system.backend in (BackendType.RETROARCH, BackendType.PCSX2, BackendType.XEMU):
                 await self.core_manager.ensure_core(
                     system,
-                    on_progress=self.detail_panel.update_download_progress,
+                    on_progress=on_asset_progress,
                     cancel_token=token,
                 )
             await self.bios_manager.ensure_system_bios(
                 system,
-                on_progress=self.detail_panel.update_download_progress,
+                on_progress=on_asset_progress,
                 cancel_token=token,
             )
             self.footer_bar.set_status(f"Núcleo y BIOS de {system.short_name} listos y verificados.")
@@ -696,9 +1054,10 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "BIOS / Núcleo pendiente", str(exc))
         finally:
-            self._active_cancel_token = None
-            self.detail_panel.set_emulator_running(False)
-            self.detail_panel.set_download_active(None)
+            self._asset_fix_token = None
+            self._asset_fix_stage_text = ""
+            self._asset_fix_stats_text = ""
+            self._asset_fix_percent = -1
             self._refresh_current_detail()
             if self._active_modal is not None:
                 self._active_modal.refresh_health_table()
@@ -965,8 +1324,12 @@ class MainWindow(QMainWindow):
             self.footer_bar.set_status(f"Filtro activo: {nxt.value.capitalize()}")
             return
         if action == ACTION_BACK:
-            if self._active_cancel_token is not None:
-                self._cancel_active_download()
+            cur = self.game_grid.current_game()
+            if cur is not None and cur.id in self._download_jobs and self._focus_zone == "detail":
+                self._cancel_download_job(cur.id)
+                return
+            if self._launch_cancel_token is not None and not self.launcher.is_running:
+                self._launch_cancel_token.cancel()
                 return
             if self._focus_zone == "search":
                 self.top_bar.search_input.clear()
@@ -1076,8 +1439,15 @@ class MainWindow(QMainWindow):
         self._autosync_timer.stop()
         self._search_timer.stop()
         self.launcher.stop_active_emulator()
-        if self._active_cancel_token is not None:
-            self._active_cancel_token.cancel()
+        # Preserve partial .part files on app close so downloads resume from saved progress next time!
+        for job in list(self._download_jobs.values()):
+            job.token.cancel(preserve_partial=True)
+        self._download_jobs.clear()
+        self._active_download_ids.clear()
+        if self._launch_cancel_token is not None:
+            self._launch_cancel_token.cancel()
+        if self._asset_fix_token is not None:
+            self._asset_fix_token.cancel()
         if self._catalog_sync_token is not None:
             self._catalog_sync_token.cancel()
         self._cancel_pending_boxart()

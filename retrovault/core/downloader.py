@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -43,18 +44,29 @@ class InvalidRomArchiveError(DownloadError):
     """Raised when an extracted archive contains no ROM matching the target console's extensions."""
 
 
+_CONTENT_RANGE_RE = re.compile(r"^bytes\s+(\d+)-(\d+)/(\d+|\*)$", re.IGNORECASE)
+_CONTENT_RANGE_416_RE = re.compile(r"^bytes\s+\*/(\d+)$", re.IGNORECASE)
+
+
 class CancelToken:
     """Thread-safe cancellation token shared between UI and async download tasks."""
 
     def __init__(self) -> None:
         self._event = threading.Event()
+        self._preserve_partial = False
 
-    def cancel(self) -> None:
+    def cancel(self, *, preserve_partial: bool = False) -> None:
+        if preserve_partial:
+            self._preserve_partial = True
         self._event.set()
 
     @property
     def is_cancelled(self) -> bool:
         return self._event.is_set()
+
+    @property
+    def preserve_partial(self) -> bool:
+        return self._preserve_partial
 
 
 async def download_file_async(
@@ -67,19 +79,28 @@ async def download_file_async(
     client: httpx.AsyncClient | None = None,
     headers: dict[str, str] | None = None,
     cookies: httpx.Cookies | None = None,
+    resume: bool = True,
 ) -> Path:
-    """Stream-download a file to a temporary .part path and rename atomically on success.
+    """Stream-download a file to a temporary .part path with HTTP Range resume and atomic rename.
 
-    If cancelled or if an error occurs, the temporary .part file is always deleted so no
-    corrupt or half-written file is ever left on disk.
+    - Explicit user cancel (`cancel_token.cancel()`) deletes the `.part` file cleanly.
+    - Graceful pause/app-close (`cancel_token.cancel(preserve_partial=True)`) and mid-stream
+      network drops keep the flushed `.part` file so the next attempt resumes via HTTP `Range`.
     """
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     part_path = dest_path.with_name(f".{dest_path.name}.part")
-    part_path.unlink(missing_ok=True)
+    existing_bytes = 0
+    if resume and part_path.is_file():
+        try:
+            existing_bytes = part_path.stat().st_size
+        except OSError:
+            existing_bytes = 0
+    else:
+        part_path.unlink(missing_ok=True)
 
-    req_headers = {"User-Agent": "RetroVault/1.1"}
+    base_headers = {"User-Agent": "RetroVault/1.1"}
     if headers:
-        req_headers.update(headers)
+        base_headers.update(headers)
 
     owns_client = client is None
     http_client = client or httpx.AsyncClient(
@@ -92,48 +113,114 @@ async def download_file_async(
         if cancel_token and cancel_token.is_cancelled:
             raise DownloadCancelledError("Descarga cancelada antes de iniciar.")
 
-        async with http_client.stream("GET", url, headers=req_headers) as response:
-            if response.status_code in (401, 403) and "archive.org" in url.lower():
-                raise HttpAuthError(
-                    f"Internet Archive devolvió HTTP {response.status_code} para '{label}'. "
-                    "Este ítem está restringido o requiere cookies válidas en Ajustes > Internet Archive."
-                )
-            if response.status_code >= 400:
-                raise DownloadError(
-                    f"El servidor respondió con error HTTP {response.status_code} al descargar {label}."
-                )
+        downloaded = existing_bytes
+        total_bytes = 0
+        start_ts = time.monotonic()
 
-            total_bytes = int(response.headers.get("content-length") or 0)
-            downloaded = 0
-            start_ts = time.monotonic()
-            last_report = 0.0
+        for _attempt in range(2):
+            req_headers = dict(base_headers)
+            if existing_bytes > 0:
+                req_headers["Range"] = f"bytes={existing_bytes}-"
 
-            with open(part_path, "wb") as handle:
-                async for chunk in response.aiter_bytes(chunk_size=65536):
-                    if cancel_token and cancel_token.is_cancelled:
-                        raise DownloadCancelledError("Descarga cancelada por el usuario.")
-                    if not chunk:
-                        continue
-                    handle.write(chunk)
-                    downloaded += len(chunk)
+            async with http_client.stream("GET", url, headers=req_headers) as response:
+                if response.status_code in (401, 403) and "archive.org" in url.lower():
+                    raise HttpAuthError(
+                        f"Internet Archive devolvió HTTP {response.status_code} para '{label}'. "
+                        "Este ítem está restringido o requiere cookies válidas en Ajustes > Internet Archive."
+                    )
 
-                    now = time.monotonic()
-                    if on_progress and (now - last_report >= 0.08 or downloaded == total_bytes):
-                        elapsed = max(now - start_ts, 0.001)
-                        on_progress(
-                            DownloadProgress(
-                                task_id=task_id,
-                                label=label,
-                                downloaded_bytes=downloaded,
-                                total_bytes=total_bytes,
-                                speed_bps=downloaded / elapsed,
-                                stage="downloading",
-                            )
+                if response.status_code == 416 and existing_bytes > 0:
+                    cr_416 = response.headers.get("content-range", "").strip()
+                    m_416 = _CONTENT_RANGE_416_RE.match(cr_416)
+                    if m_416 and int(m_416.group(1)) == existing_bytes:
+                        downloaded = existing_bytes
+                        total_bytes = existing_bytes
+                        break
+                    # Stale/oversized .part -> discard and retry cleanly from byte 0
+                    part_path.unlink(missing_ok=True)
+                    existing_bytes = 0
+                    continue
+
+                if response.status_code >= 400:
+                    raise DownloadError(
+                        f"El servidor respondió con error HTTP {response.status_code} al descargar {label}."
+                    )
+
+                resuming_stream = False
+                if response.status_code == 206 and existing_bytes > 0:
+                    cr_hdr = response.headers.get("content-range", "").strip()
+                    m_cr = _CONTENT_RANGE_RE.match(cr_hdr)
+                    if m_cr:
+                        range_start = int(m_cr.group(1))
+                        if range_start != existing_bytes:
+                            part_path.unlink(missing_ok=True)
+                            existing_bytes = 0
+                            continue
+                        total_str = m_cr.group(3)
+                        if total_str.isdigit():
+                            total_bytes = int(total_str)
+                        else:
+                            cl = int(response.headers.get("content-length") or 0)
+                            total_bytes = (existing_bytes + cl) if cl > 0 else 0
+                    else:
+                        cl = int(response.headers.get("content-length") or 0)
+                        total_bytes = (existing_bytes + cl) if cl > 0 else 0
+                    resuming_stream = True
+                else:
+                    total_bytes = int(response.headers.get("content-length") or 0)
+
+                open_mode = "ab" if resuming_stream else "wb"
+                resume_offset = existing_bytes if resuming_stream else 0
+                downloaded = resume_offset
+                start_ts = time.monotonic()
+                last_report = 0.0
+
+                if resuming_stream and on_progress:
+                    logger.info(
+                        "Reanudando descarga de '%s' desde %d bytes...", label, resume_offset
+                    )
+                    on_progress(
+                        DownloadProgress(
+                            task_id=task_id,
+                            label=label,
+                            downloaded_bytes=downloaded,
+                            total_bytes=total_bytes,
+                            speed_bps=0.0,
+                            stage="downloading",
                         )
-                        last_report = now
+                    )
 
-                handle.flush()
-                os.fsync(handle.fileno())
+                with open(part_path, open_mode) as handle:
+                    try:
+                        async for chunk in response.aiter_bytes(chunk_size=65536):
+                            if cancel_token and cancel_token.is_cancelled:
+                                raise DownloadCancelledError("Descarga cancelada por el usuario.")
+                            if not chunk:
+                                continue
+                            handle.write(chunk)
+                            downloaded += len(chunk)
+
+                            now = time.monotonic()
+                            if on_progress and (
+                                now - last_report >= 0.08 or downloaded == total_bytes
+                            ):
+                                elapsed = max(now - start_ts, 0.001)
+                                session_bytes = max(downloaded - resume_offset, 0)
+                                on_progress(
+                                    DownloadProgress(
+                                        task_id=task_id,
+                                        label=label,
+                                        downloaded_bytes=downloaded,
+                                        total_bytes=total_bytes,
+                                        speed_bps=session_bytes / elapsed,
+                                        stage="downloading",
+                                    )
+                                )
+                                last_report = now
+                    finally:
+                        handle.flush()
+                        os.fsync(handle.fileno())
+                break
 
         if cancel_token and cancel_token.is_cancelled:
             raise DownloadCancelledError("Descarga cancelada por el usuario.")
@@ -167,13 +254,21 @@ async def download_file_async(
         return dest_path
 
     except DownloadCancelledError:
-        part_path.unlink(missing_ok=True)
+        keep = bool(
+            resume
+            and cancel_token is not None
+            and cancel_token.preserve_partial
+            and part_path.is_file()
+            and part_path.stat().st_size > 0
+        )
+        if not keep:
+            part_path.unlink(missing_ok=True)
         if on_progress:
             on_progress(
                 DownloadProgress(
                     task_id=task_id,
                     label=label,
-                    downloaded_bytes=0,
+                    downloaded_bytes=part_path.stat().st_size if keep else 0,
                     total_bytes=0,
                     speed_bps=0.0,
                     stage="cancelled",
@@ -181,14 +276,20 @@ async def download_file_async(
             )
         raise
     except httpx.TimeoutException as exc:
-        part_path.unlink(missing_ok=True)
+        keep = bool(resume and part_path.is_file() and part_path.stat().st_size > 0)
+        if not keep:
+            part_path.unlink(missing_ok=True)
+        suffix = " El progreso parcial se guardó para reanudar." if keep else ""
         raise DownloadError(
-            f"Tiempo de espera agotado al descargar {label}. Comprueba tu conexión a internet."
+            f"Tiempo de espera agotado al descargar {label}. Comprueba tu conexión a internet.{suffix}"
         ) from exc
     except httpx.HTTPError as exc:
-        part_path.unlink(missing_ok=True)
+        keep = bool(resume and part_path.is_file() and part_path.stat().st_size > 0)
+        if not keep:
+            part_path.unlink(missing_ok=True)
+        suffix = " El progreso parcial se guardó para reanudar." if keep else ""
         raise DownloadError(
-            f"Error de red al descargar {label}: {exc}"
+            f"Error de red al descargar {label}: {exc}.{suffix}"
         ) from exc
     except Exception:
         part_path.unlink(missing_ok=True)

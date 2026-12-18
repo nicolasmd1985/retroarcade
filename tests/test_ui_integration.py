@@ -297,3 +297,150 @@ def test_pc_dos_sidebar_genre_sublist_expands_and_filters(
         assert win.sidebar.list_widget.item(rpg_row).isHidden() is True
     finally:
         win.close()
+
+
+def test_parallel_downloads_queue_and_play_while_downloading(
+    qapp,
+    app_paths: AppPaths,
+    db: Database,
+    source_manager: SourceManager,
+    catalog_manager: CatalogManager,
+    core_manager: CoreManager,
+    bios_manager: BiosManager,
+    launcher: HybridLauncher,
+    tmp_path: Path,
+) -> None:
+    """Up to 2 downloads run in parallel, extras queue in FIFO order, and downloaded games stay playable."""
+    from unittest.mock import patch
+
+    from retrovault.data.models import GameEntry
+
+    # Create 4 SNES games: 1 already downloaded locally, 3 remote
+    local_rom = app_paths.system_rom_dir("snes") / "AlreadyDownloaded.sfc"
+    local_rom.write_bytes(b"\x00" * 256)
+
+    entries = [
+        GameEntry(
+            id=None,
+            system_id="snes",
+            title="Alpha Remote (USA)",
+            clean_title="alpha remote (usa)",
+            canonical_title="alpha remote",
+            filename="Alpha.sfc",
+            extension=".sfc",
+            source_id="test",
+            download_url="https://example.org/Alpha.sfc",
+            region="USA",
+        ),
+        GameEntry(
+            id=None,
+            system_id="snes",
+            title="Beta Remote (USA)",
+            clean_title="beta remote (usa)",
+            canonical_title="beta remote",
+            filename="Beta.sfc",
+            extension=".sfc",
+            source_id="test",
+            download_url="https://example.org/Beta.sfc",
+            region="USA",
+        ),
+        GameEntry(
+            id=None,
+            system_id="snes",
+            title="Gamma Queued (USA)",
+            clean_title="gamma queued (usa)",
+            canonical_title="gamma queued",
+            filename="Gamma.sfc",
+            extension=".sfc",
+            source_id="test",
+            download_url="https://example.org/Gamma.sfc",
+            region="USA",
+        ),
+        GameEntry(
+            id=None,
+            system_id="snes",
+            title="Delta Ready (USA)",
+            clean_title="delta ready (usa)",
+            canonical_title="delta ready",
+            filename="AlreadyDownloaded.sfc",
+            extension=".sfc",
+            source_id="test",
+            download_url="",
+            local_path=str(local_rom),
+            local_size_bytes=256,
+            region="USA",
+        ),
+    ]
+    db.upsert_games(entries)
+    snes_games = {g.title: g for g in db.query_games(system_id="snes")}
+    g_alpha = snes_games["Alpha Remote (USA)"]
+    g_beta = snes_games["Beta Remote (USA)"]
+    g_gamma = snes_games["Gamma Queued (USA)"]
+    g_delta_raw = snes_games["Delta Ready (USA)"]
+    assert g_delta_raw.id is not None
+    db.set_local_rom(g_delta_raw.id, local_rom)
+    g_delta = db.get_game(g_delta_raw.id)
+    assert g_delta is not None and g_delta.is_downloaded is True
+
+    win = _build_window(
+        app_paths, db, source_manager, catalog_manager, core_manager, bios_manager, launcher, tmp_path
+    )
+    try:
+        win.show()
+        win.sidebar.select_system("snes")
+        qapp.processEvents()
+
+        # 1. Start download #1 (Alpha) -> active slot 1/2
+        win._on_play_or_download(g_alpha)
+        assert g_alpha.id in win._active_download_ids
+        assert len(win._active_download_ids) == 1
+        assert win._download_jobs[g_alpha.id].auto_launch is True
+
+        # Selecting Beta while 1/2 slots used -> button invites parallel download & is enabled
+        win._on_game_selected(g_beta)
+        assert win.detail_panel.primary_button.isEnabled() is True
+        assert "paralelo" in win.detail_panel.primary_button.text().lower()
+
+        # 2. Start download #2 (Beta) -> active slot 2/2 (parallel!), disables auto_launch
+        win._on_play_or_download(g_beta)
+        assert win._active_download_ids == {g_alpha.id, g_beta.id}
+        assert win._download_jobs[g_alpha.id].auto_launch is False
+        assert win._download_jobs[g_beta.id].auto_launch is False
+
+        # Selecting Gamma while 2/2 slots used -> button invites adding to queue & is enabled
+        win._on_game_selected(g_gamma)
+        assert win.detail_panel.primary_button.isEnabled() is True
+        assert "cola" in win.detail_panel.primary_button.text().lower()
+
+        # 3. Enqueue download #3 (Gamma) -> queued at #1 (does not exceed 2 active slots)
+        win._on_play_or_download(g_gamma)
+        assert len(win._active_download_ids) == 2
+        assert win._queued_download_ids() == [g_gamma.id]
+        win._on_game_selected(g_gamma)
+        assert "En cola (#1)" in win.detail_panel.primary_button.text()
+        assert win.detail_panel.cancel_button.text() == "Quitar"
+
+        # 4. Selecting already-downloaded Delta while 2 active + 1 queued -> Play button stays ENABLED!
+        win._on_game_selected(g_delta)
+        assert win.detail_panel.primary_button.isEnabled() is True
+        assert "Jugar" in win.detail_panel.primary_button.text()
+        assert win.detail_panel.progress_container.isVisible() is True
+
+        # Clicking Play on Delta triggers _launch_game_flow without touching background downloads!
+        launched: list[int] = []
+        with patch.object(
+            win,
+            "_launch_game_flow",
+            new=lambda g: launched.append(g.id),
+        ):
+            win._on_play_or_download(g_delta)
+        assert launched == [g_delta.id]
+        assert win._active_download_ids == {g_alpha.id, g_beta.id}
+        assert win._queued_download_ids() == [g_gamma.id]
+
+        # 5. Removing Gamma from queue leaves Alpha & Beta untouched
+        win._cancel_download_job(g_gamma.id)
+        assert win._queued_download_ids() == []
+        assert win._active_download_ids == {g_alpha.id, g_beta.id}
+    finally:
+        win.close()

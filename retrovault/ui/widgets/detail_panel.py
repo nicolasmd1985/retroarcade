@@ -35,6 +35,7 @@ class DetailPanel(QFrame):
 
     play_or_download_requested = Signal(object)  # GameEntry
     cancel_download_requested = Signal()
+    cancel_game_download_requested = Signal(object)  # int | None (game_id)
     stop_emulator_requested = Signal()
     favorite_toggled = Signal(object)  # GameEntry
     delete_cache_requested = Signal(object)  # GameEntry
@@ -49,6 +50,14 @@ class DetailPanel(QFrame):
         self._game: GameEntry | None = None
         self._system: SystemConfig | None = None
         self._downloading_game_id: int | None = None
+        self._cancel_target_game_id: int | None = None
+        self._active_download_ids: set[int] = set()
+        self._queued_download_ids: list[int] = []
+        self._max_concurrent_downloads: int = 2
+        self._launching_game_id: int | None = None
+        self._emulator_running: bool = False
+        self._asset_fix_active: bool = False
+        self._partial_bytes: int = 0
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -133,7 +142,7 @@ class DetailPanel(QFrame):
         self.cancel_button = QPushButton("Cancelar")
         self.cancel_button.setObjectName("DangerButton")
         self.cancel_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.cancel_button.clicked.connect(self.cancel_download_requested.emit)
+        self.cancel_button.clicked.connect(self._on_cancel_clicked)
         p_foot.addWidget(self.cancel_button)
         p_layout.addLayout(p_foot)
 
@@ -218,9 +227,11 @@ class DetailPanel(QFrame):
         core_installed: bool,
         backend_available: bool,
         bios_results: list[BiosCheckResult],
+        partial_bytes: int = 0,
     ) -> None:
         self._game = game
         self._system = system
+        self._partial_bytes = max(0, partial_bytes)
         self.core_status_label.setVisible(True)
         self.bios_status_label.setVisible(True)
 
@@ -248,19 +259,8 @@ class DetailPanel(QFrame):
         display_size = game.local_size_bytes if game.is_downloaded else game.size_bytes
         self.chip_size.setText(format_bytes(display_size) if display_size > 0 else "Bajo demanda")
 
-        # Smart CTA button — ALWAYS enabled for cataloged games (resolved on demand via cascade)
-        is_busy = self._downloading_game_id is not None
-        if game.is_downloaded:
-            self.primary_button.setText("▶  Jugar")
-            self.primary_button.setProperty("mode", "play")
-            self.primary_button.setEnabled(not is_busy)
-            self.delete_cache_button.setEnabled(not is_busy)
-        else:
-            self.primary_button.setText("⬇  Descargar y Jugar")
-            self.primary_button.setProperty("mode", "download")
-            self.primary_button.setEnabled(not is_busy)
-            self.delete_cache_button.setEnabled(False)
-        self._repolish(self.primary_button)
+        # Smart CTA button — supports playing downloaded games while others download/queue!
+        self._refresh_primary_cta()
 
         # Favorite toggle
         self.favorite_button.setEnabled(True)
@@ -382,7 +382,7 @@ class DetailPanel(QFrame):
                         "StatusOk",
                     )
 
-        self.fix_button.setVisible(needs_fix and not is_busy)
+        self.fix_button.setVisible(needs_fix and not self._asset_fix_active and not self._emulator_running)
 
         desc_parts: list[str] = []
         if game.description:
@@ -398,8 +398,99 @@ class DetailPanel(QFrame):
             desc_parts.append(f"Partidas jugadas: {game.play_count}")
         self.description_label.setText("\n\n".join(desc_parts))
 
+    def _refresh_primary_cta(self) -> None:
+        """Update primary button & delete-cache enabled state for the currently selected game."""
+        game = self._game
+        if game is None:
+            return
+        game_id = game.id
+        is_launching_any = self._launching_game_id is not None or self._emulator_running
+        is_this_downloading = game_id is not None and game_id in self._active_download_ids
+        is_this_queued = game_id is not None and game_id in self._queued_download_ids
+
+        if game.is_downloaded:
+            if self._launching_game_id == game_id:
+                self.primary_button.setText("▶  Iniciando...")
+                self.primary_button.setEnabled(False)
+            else:
+                self.primary_button.setText("▶  Jugar")
+                self.primary_button.setEnabled(not is_launching_any)
+            self.primary_button.setProperty("mode", "play")
+            self.delete_cache_button.setEnabled(
+                not (self._launching_game_id == game_id or self._emulator_running)
+            )
+        elif is_this_downloading:
+            self.primary_button.setText("⬇  Descargando...")
+            self.primary_button.setProperty("mode", "download")
+            self.primary_button.setEnabled(False)
+            self.delete_cache_button.setEnabled(False)
+        elif is_this_queued and game_id is not None:
+            pos = self._queued_download_ids.index(game_id) + 1
+            self.primary_button.setText(f"⏳  En cola (#{pos})")
+            self.primary_button.setProperty("mode", "download")
+            self.primary_button.setEnabled(False)
+            self.delete_cache_button.setEnabled(False)
+        else:
+            active_n = len(self._active_download_ids)
+            if self._partial_bytes > 0:
+                saved = format_bytes(self._partial_bytes)
+                if active_n == 0:
+                    self.primary_button.setText(f"⬇  Reanudar ({saved})")
+                elif active_n < self._max_concurrent_downloads:
+                    self.primary_button.setText(f"⬇  Reanudar en paralelo ({saved})")
+                else:
+                    self.primary_button.setText(f"➕  Reanudar en cola ({saved})")
+            elif active_n == 0:
+                self.primary_button.setText("⬇  Descargar y Jugar")
+            elif active_n < self._max_concurrent_downloads:
+                self.primary_button.setText("⬇  Descargar en paralelo")
+            else:
+                self.primary_button.setText("➕  Añadir a la cola")
+            self.primary_button.setProperty("mode", "download")
+            self.primary_button.setEnabled(not self._asset_fix_active)
+            self.delete_cache_button.setEnabled(False)
+        self._repolish(self.primary_button)
+
+    def sync_download_state(
+        self,
+        *,
+        active_ids: set[int],
+        queued_ids: list[int],
+        max_concurrent: int,
+        launching_game_id: int | None,
+        asset_fix_active: bool,
+        display_target_id: int | None,
+        stage_text: str,
+        stats_text: str,
+        percent: int,
+        cancel_label: str = "Cancelar",
+    ) -> None:
+        """Synchronize button labels & progress card with the live background download queue."""
+        self._active_download_ids = set(active_ids)
+        self._queued_download_ids = list(queued_ids)
+        self._max_concurrent_downloads = max(1, max_concurrent)
+        self._launching_game_id = launching_game_id
+        self._asset_fix_active = asset_fix_active
+        self._cancel_target_game_id = display_target_id
+        self._downloading_game_id = display_target_id
+
+        show_card = display_target_id is not None
+        self.progress_container.setVisible(show_card)
+        if show_card:
+            self.progress_stage_label.setText(stage_text or "Descargando...")
+            self.progress_stats_label.setText(stats_text or "")
+            self.cancel_button.setText(cancel_label)
+            if percent < 0:
+                self.progress_bar.setRange(0, 0)
+            else:
+                self.progress_bar.setRange(0, 100)
+                self.progress_bar.setValue(max(0, min(100, percent)))
+        self._refresh_primary_cta()
+
     def set_download_active(self, game_id: int | None, stage_text: str = "") -> None:
         self._downloading_game_id = game_id
+        self._cancel_target_game_id = game_id
+        self._asset_fix_active = game_id == -1
         active = game_id is not None
         self.progress_container.setVisible(active)
         if active:
@@ -407,20 +498,16 @@ class DetailPanel(QFrame):
             self.progress_bar.setRange(0, 100)
             self.progress_bar.setValue(0)
             self.progress_stats_label.setText("Conectando...")
-            self.primary_button.setEnabled(False)
-            self.delete_cache_button.setEnabled(False)
-            self.fix_button.setVisible(False)
-        else:
-            if self._game is not None:
-                self.primary_button.setEnabled(True)
-                self.delete_cache_button.setEnabled(self._game.is_downloaded)
+            self.cancel_button.setText("Cancelar")
+            if game_id == -1:
+                self.fix_button.setVisible(False)
+        self._refresh_primary_cta()
 
     def set_emulator_running(self, running: bool) -> None:
         """Show emergency Stop button while an emulator session is active."""
+        self._emulator_running = running
         self.stop_emulator_button.setVisible(running)
-        if running:
-            self.primary_button.setEnabled(False)
-            self.delete_cache_button.setEnabled(False)
+        self._refresh_primary_cta()
 
     def set_stage_status(self, stage_text: str, detail_text: str = "") -> None:
         """Update live cascade stage feedback (e.g. 'Buscando fuente...' -> 'Verificando BIOS...')."""
@@ -514,6 +601,10 @@ class DetailPanel(QFrame):
     def _on_primary_clicked(self) -> None:
         if self._game is not None:
             self.play_or_download_requested.emit(self._game)
+
+    def _on_cancel_clicked(self) -> None:
+        self.cancel_download_requested.emit()
+        self.cancel_game_download_requested.emit(self._cancel_target_game_id)
 
     def _on_favorite_clicked(self) -> None:
         if self._game is not None:
